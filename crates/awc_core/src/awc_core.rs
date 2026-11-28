@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod binfmt;
 pub mod disasm;
 
 use serde::Serialize;

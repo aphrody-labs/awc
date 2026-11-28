@@ -13,6 +13,7 @@ use std::process::{Command, ExitCode};
 
 use awc_core::{
     assemble_add_i32_wasm,
+    binfmt::sniff_binary,
     disasm::{assemble_unoptimized_sample_wasm, disassemble_wasm, optimize_and_reassemble_wasm},
     inject_custom_section, inspect_wasm, strip_custom_sections, validate_wgsl,
 };
@@ -282,6 +283,19 @@ fn main() -> ExitCode {
                     ExitCode::FAILURE
                 }
             }
+        }
+        Some("sniff") => {
+            let Some(path) = args.get(1) else {
+                eprintln!("usage: awc sniff <binary_file>");
+                return ExitCode::from(2);
+            };
+            let Ok(bytes) = fs::read(path) else {
+                eprintln!("awc sniff: cannot read `{path}`");
+                return ExitCode::FAILURE;
+            };
+            let info = sniff_binary(&bytes);
+            println!("{}", serde_json::to_string_pretty(&info).unwrap_or_default());
+            ExitCode::SUCCESS
         }
         Some("disasm") => {
             let Some(path) = args.get(1) else {
