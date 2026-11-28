@@ -8,6 +8,7 @@
 
 pub mod binfmt;
 pub mod disasm;
+pub mod ingest;
 
 use serde::Serialize;
 use thiserror::Error;

@@ -15,6 +15,7 @@ use awc_core::{
     assemble_add_i32_wasm,
     binfmt::sniff_binary,
     disasm::{assemble_unoptimized_sample_wasm, disassemble_wasm, optimize_and_reassemble_wasm},
+    ingest::{convert_to_markdown, ingest_directory},
     inject_custom_section, inspect_wasm, strip_custom_sections, validate_wgsl,
 };
 
@@ -283,6 +284,43 @@ fn main() -> ExitCode {
                     ExitCode::FAILURE
                 }
             }
+        }
+        Some("convert") => {
+            let Some(path) = args.get(1) else {
+                eprintln!("usage: awc convert <file_or_dir> [-o out.md]");
+                return ExitCode::from(2);
+            };
+            let target = Path::new(path);
+            let out_path = args.windows(2).find(|w| w[0] == "-o").map(|w| PathBuf::from(&w[1]));
+            let (summary_json, markdown) = if target.is_dir() {
+                match ingest_directory(target, 512) {
+                    Ok(digest) => {
+                        let md = digest.markdown.clone();
+                        (serde_json::json!({ "ok": true, "mode": "dir", "files": digest.files, "totalBytes": digest.total_bytes, "byKind": digest.by_kind }), md)
+                    }
+                    Err(e) => {
+                        eprintln!("awc convert dir error: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                }
+            } else {
+                let Ok(bytes) = fs::read(target) else {
+                    eprintln!("awc convert: cannot read `{path}`");
+                    return ExitCode::FAILURE;
+                };
+                let (cls, md) = convert_to_markdown(&bytes, Some(target));
+                (serde_json::json!({ "ok": true, "mode": "file", "classification": cls, "markdownBytes": md.len() }), md)
+            };
+            if let Some(out) = out_path {
+                if let Err(e) = fs::write(&out, &markdown) {
+                    eprintln!("awc convert: write `{}` failed: {e}", out.display());
+                    return ExitCode::FAILURE;
+                }
+                println!("{}", serde_json::to_string_pretty(&summary_json).unwrap_or_default());
+            } else {
+                print!("{markdown}");
+            }
+            ExitCode::SUCCESS
         }
         Some("sniff") => {
             let Some(path) = args.get(1) else {
