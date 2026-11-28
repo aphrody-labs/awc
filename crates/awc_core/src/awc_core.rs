@@ -6,6 +6,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod disasm;
+
 use serde::Serialize;
 use thiserror::Error;
 use zerocopy::{FromBytes, Immutable, KnownLayout, Unaligned};

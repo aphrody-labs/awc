@@ -12,8 +12,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use awc_core::{
-    assemble_add_i32_wasm, inject_custom_section, inspect_wasm, strip_custom_sections,
-    validate_wgsl,
+    assemble_add_i32_wasm,
+    disasm::{assemble_unoptimized_sample_wasm, disassemble_wasm, optimize_and_reassemble_wasm},
+    inject_custom_section, inspect_wasm, strip_custom_sections, validate_wgsl,
 };
 
 fn which_version(bin: &str, flag: &str) -> Option<String> {
@@ -282,8 +283,65 @@ fn main() -> ExitCode {
                 }
             }
         }
+        Some("disasm") => {
+            let Some(path) = args.get(1) else {
+                eprintln!("usage: awc disasm <file.wasm>");
+                return ExitCode::from(2);
+            };
+            let Ok(bytes) = fs::read(path) else {
+                eprintln!("awc disasm: cannot read `{path}`");
+                return ExitCode::FAILURE;
+            };
+            match disassemble_wasm(&bytes) {
+                Ok(funcs) => {
+                    println!("{}", serde_json::to_string_pretty(&funcs).unwrap_or_default());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("awc disasm error: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Some("opt") => {
+            let (Some(inp), Some(out)) = (args.get(1), args.get(2)) else {
+                eprintln!("usage: awc opt <in.wasm> <out.wasm>");
+                return ExitCode::from(2);
+            };
+            let Ok(bytes) = fs::read(inp) else {
+                eprintln!("awc opt: cannot read `{inp}`");
+                return ExitCode::FAILURE;
+            };
+            match optimize_and_reassemble_wasm(&bytes) {
+                Ok((opt_bytes, report)) => {
+                    if let Err(e) = fs::write(out, &opt_bytes) {
+                        eprintln!("awc opt: write `{out}` failed: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                    println!("{}", serde_json::to_string_pretty(&report).unwrap_or_default());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("awc opt error: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Some("emit-unopt") => {
+            let Some(out) = args.get(1) else {
+                eprintln!("usage: awc emit-unopt <out.wasm>");
+                return ExitCode::from(2);
+            };
+            let wasm = assemble_unoptimized_sample_wasm();
+            if let Err(e) = fs::write(out, &wasm) {
+                eprintln!("awc emit-unopt: write `{out}` failed: {e}");
+                return ExitCode::FAILURE;
+            }
+            println!("{}", serde_json::json!({ "ok": true, "bytes": wasm.len(), "output": out }));
+            ExitCode::SUCCESS
+        }
         _ => {
-            eprintln!("usage: awc <doctor|build|inspect|strip|inject|emit-raw|wgsl>");
+            eprintln!("usage: awc <doctor|build|inspect|disasm|opt|strip|inject|emit-raw|emit-unopt|wgsl>");
             ExitCode::from(2)
         }
     }
