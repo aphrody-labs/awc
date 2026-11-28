@@ -149,12 +149,66 @@ fn main() -> ExitCode {
                         "clang": which_version("clang", "--version"),
                         "wasm_ld": which_version("wasm-ld", "--version"),
                         "zig": which_version("zig", "version"),
+                        "nasm": which_version("nasm", "-v"),
+                        "wasm_tools": which_version("wasm-tools", "--version"),
+                        "wasm_opt": which_version("wasm-opt", "--version"),
                         "bun": which_version("bun", "--version"),
                     }
                 }))
                 .unwrap_or_default()
             );
             ExitCode::SUCCESS
+        }
+        Some("asm") => {
+            let (Some(src), Some(out)) = (args.get(1), args.get(2)) else {
+                eprintln!("usage: awc asm <src.asm> <out> [elf64|win64|macho64|bin|...] [-I dir]...");
+                return ExitCode::from(2);
+            };
+            let fmt = args.get(3).map_or("elf64", String::as_str);
+            let mut cmd = Command::new("nasm");
+            cmd.args(["-f", fmt, "-Ox", "-o", out, src]);
+            let mut it = args.iter().skip(4);
+            while let Some(a) = it.next() {
+                if a == "-I" {
+                    if let Some(d) = it.next() {
+                        cmd.arg(format!("-I{d}/"));
+                    }
+                } else {
+                    cmd.arg(a);
+                }
+            }
+            match cmd.status() {
+                Ok(st) if st.success() => {
+                    let size = fs::metadata(out).map_or(0, |m| m.len());
+                    println!("{}", serde_json::json!({"ok": true, "format": fmt, "output": out, "bytes": size}));
+                    ExitCode::SUCCESS
+                }
+                Ok(st) => {
+                    eprintln!("awc asm: nasm exited with {st}");
+                    ExitCode::FAILURE
+                }
+                Err(e) => {
+                    eprintln!("awc asm: cannot spawn nasm: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Some("wat") => {
+            let (Some(src), Some(out)) = (args.get(1), args.get(2)) else {
+                eprintln!("usage: awc wat <in.wat> <out.wasm>");
+                return ExitCode::from(2);
+            };
+            match Command::new("wasm-tools").args(["parse", src, "-o", out]).status() {
+                Ok(st) if st.success() => {
+                    let size = fs::metadata(out).map_or(0, |m| m.len());
+                    println!("{}", serde_json::json!({"ok": true, "output": out, "bytes": size}));
+                    ExitCode::SUCCESS
+                }
+                _ => {
+                    eprintln!("awc wat: wasm-tools parse failed");
+                    ExitCode::FAILURE
+                }
+            }
         }
         Some("inspect") => {
             let Some(path) = args.get(1) else {
