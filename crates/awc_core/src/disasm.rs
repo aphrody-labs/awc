@@ -27,8 +27,14 @@ pub enum WasmOp {
     LocalTee(u32),
     GlobalGet(u32),
     GlobalSet(u32),
-    I32Load { align: u32, offset: u32 },
-    I32Store { align: u32, offset: u32 },
+    I32Load {
+        align: u32,
+        offset: u32,
+    },
+    I32Store {
+        align: u32,
+        offset: u32,
+    },
     I32Const(i32),
     I64Const(i64),
     I32Eqz,
@@ -381,7 +387,11 @@ fn encode_func_body(locals: &[(u32, u8)], ops: &[WasmOp]) -> Vec<u8> {
 
 /// Peephole & constant-folding optimizer over decoded Wasm instructions (iterates to fixed point).
 pub fn peephole_optimize(ops: &[WasmOp]) -> Vec<WasmOp> {
-    let mut cur: Vec<WasmOp> = ops.iter().filter(|o| !matches!(o, WasmOp::Nop)).cloned().collect();
+    let mut cur: Vec<WasmOp> = ops
+        .iter()
+        .filter(|o| !matches!(o, WasmOp::Nop))
+        .cloned()
+        .collect();
     loop {
         let mut next: Vec<WasmOp> = Vec::with_capacity(cur.len());
         let mut changed = false;
@@ -410,7 +420,10 @@ pub fn peephole_optimize(ops: &[WasmOp]) -> Vec<WasmOp> {
             // Algebraic identities: [i32.const 0, i32.add|sub|or|xor] -> drop both; [i32.const 1, i32.mul] -> drop both
             if i + 1 < cur.len() {
                 match (&cur[i], &cur[i + 1]) {
-                    (WasmOp::I32Const(0), WasmOp::I32Add | WasmOp::I32Sub | WasmOp::I32Or | WasmOp::I32Xor)
+                    (
+                        WasmOp::I32Const(0),
+                        WasmOp::I32Add | WasmOp::I32Sub | WasmOp::I32Or | WasmOp::I32Xor,
+                    )
                     | (WasmOp::I32Const(1), WasmOp::I32Mul)
                     | (WasmOp::I32Const(_), WasmOp::Drop) => {
                         i += 2;
@@ -475,7 +488,10 @@ pub fn optimize_and_reassemble_wasm(bytes: &[u8]) -> Result<(Vec<u8>, OptimizeRe
         let count = read_uleb128(payload, &mut pos)? as usize;
 
         let mut new_code_payload = Vec::with_capacity(payload.len());
-        encode_uleb128(u32::try_from(count).unwrap_or(u32::MAX), &mut new_code_payload);
+        encode_uleb128(
+            u32::try_from(count).unwrap_or(u32::MAX),
+            &mut new_code_payload,
+        );
 
         for idx in 0..count {
             let body_len = read_uleb128(payload, &mut pos)? as usize;
@@ -491,21 +507,33 @@ pub fn optimize_and_reassemble_wasm(bytes: &[u8]) -> Result<(Vec<u8>, OptimizeRe
                 let new_body = encode_func_body(&decoded.locals, &opt_ops);
                 if new_body.len() < raw_body.len() {
                     funcs_optimized += 1;
-                    encode_uleb128(u32::try_from(new_body.len()).unwrap_or(u32::MAX), &mut new_code_payload);
+                    encode_uleb128(
+                        u32::try_from(new_body.len()).unwrap_or(u32::MAX),
+                        &mut new_code_payload,
+                    );
                     new_code_payload.extend_from_slice(&new_body);
                 } else {
-                    encode_uleb128(u32::try_from(raw_body.len()).unwrap_or(u32::MAX), &mut new_code_payload);
+                    encode_uleb128(
+                        u32::try_from(raw_body.len()).unwrap_or(u32::MAX),
+                        &mut new_code_payload,
+                    );
                     new_code_payload.extend_from_slice(raw_body);
                 }
             } else {
                 ops_after += decoded.ops.len();
-                encode_uleb128(u32::try_from(raw_body.len()).unwrap_or(u32::MAX), &mut new_code_payload);
+                encode_uleb128(
+                    u32::try_from(raw_body.len()).unwrap_or(u32::MAX),
+                    &mut new_code_payload,
+                );
                 new_code_payload.extend_from_slice(raw_body);
             }
         }
 
         out.push(10);
-        encode_uleb128(u32::try_from(new_code_payload.len()).unwrap_or(u32::MAX), &mut out);
+        encode_uleb128(
+            u32::try_from(new_code_payload.len()).unwrap_or(u32::MAX),
+            &mut out,
+        );
         out.extend_from_slice(&new_code_payload);
     }
 
@@ -542,12 +570,9 @@ pub fn assemble_unoptimized_sample_wasm() -> Vec<u8> {
     code_sec.extend_from_slice(&body);
 
     let mut wasm = vec![
-        0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-        // Type: (i32) -> i32
-        0x01, 0x06, 0x01, 0x60, 0x01, 0x7f, 0x01, 0x7f,
-        // Function: 1 func of type 0
-        0x03, 0x02, 0x01, 0x00,
-        // Export: "plus42" -> func 0
+        0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, // Type: (i32) -> i32
+        0x01, 0x06, 0x01, 0x60, 0x01, 0x7f, 0x01, 0x7f, // Function: 1 func of type 0
+        0x03, 0x02, 0x01, 0x00, // Export: "plus42" -> func 0
         0x07, 0x0a, 0x01, 0x06, b'p', b'l', b'u', b's', b'4', b'2', 0x00, 0x00,
     ];
     wasm.push(0x0a);
@@ -575,7 +600,12 @@ mod tests {
         let funcs_after = disassemble_wasm(&opt).expect("disasm after");
         assert_eq!(
             funcs_after[0].ops,
-            vec![WasmOp::LocalGet(0), WasmOp::I32Const(42), WasmOp::I32Add, WasmOp::End]
+            vec![
+                WasmOp::LocalGet(0),
+                WasmOp::I32Const(42),
+                WasmOp::I32Add,
+                WasmOp::End
+            ]
         );
     }
 }

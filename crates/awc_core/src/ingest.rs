@@ -32,34 +32,76 @@ pub struct RepoDigest {
 /// Magika-style byte-first content classifier covering binaries, media, archives, and source/doc formats.
 pub fn classify_bytes(bytes: &[u8], path_hint: Option<&Path>) -> ContentClassification {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return ContentClassification { kind: "png", mime: "image/png", is_binary: true, detail: "PNG image".to_owned() };
+        return ContentClassification {
+            kind: "png",
+            mime: "image/png",
+            is_binary: true,
+            detail: "PNG image".to_owned(),
+        };
     }
     if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
-        return ContentClassification { kind: "jpeg", mime: "image/jpeg", is_binary: true, detail: "JPEG image".to_owned() };
+        return ContentClassification {
+            kind: "jpeg",
+            mime: "image/jpeg",
+            is_binary: true,
+            detail: "JPEG image".to_owned(),
+        };
     }
     if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-        return ContentClassification { kind: "webp", mime: "image/webp", is_binary: true, detail: "WebP image".to_owned() };
+        return ContentClassification {
+            kind: "webp",
+            mime: "image/webp",
+            is_binary: true,
+            detail: "WebP image".to_owned(),
+        };
     }
     if bytes.starts_with(b"%PDF-") {
-        return ContentClassification { kind: "pdf", mime: "application/pdf", is_binary: true, detail: "PDF document".to_owned() };
+        return ContentClassification {
+            kind: "pdf",
+            mime: "application/pdf",
+            is_binary: true,
+            detail: "PDF document".to_owned(),
+        };
     }
     if bytes.starts_with(b"SQLite format 3\0") {
-        return ContentClassification { kind: "sqlite", mime: "application/vnd.sqlite3", is_binary: true, detail: "SQLite 3 database".to_owned() };
+        return ContentClassification {
+            kind: "sqlite",
+            mime: "application/vnd.sqlite3",
+            is_binary: true,
+            detail: "SQLite 3 database".to_owned(),
+        };
     }
     if bytes.starts_with(b"PK\x03\x04") {
-        return ContentClassification { kind: "zip", mime: "application/zip", is_binary: true, detail: "ZIP/DOCX/JAR/EPUB container".to_owned() };
+        return ContentClassification {
+            kind: "zip",
+            mime: "application/zip",
+            is_binary: true,
+            detail: "ZIP/DOCX/JAR/EPUB container".to_owned(),
+        };
     }
     if bytes.starts_with(&[0x1f, 0x8b]) {
-        return ContentClassification { kind: "gzip", mime: "application/gzip", is_binary: true, detail: "GZIP archive".to_owned() };
+        return ContentClassification {
+            kind: "gzip",
+            mime: "application/gzip",
+            is_binary: true,
+            detail: "GZIP archive".to_owned(),
+        };
     }
 
     let bin = sniff_binary(bytes);
     if bin.format != "raw-bin" {
         return ContentClassification {
             kind: bin.format,
-            mime: if bin.format == "wasm" { "application/wasm" } else { "application/octet-stream" },
+            mime: if bin.format == "wasm" {
+                "application/wasm"
+            } else {
+                "application/octet-stream"
+            },
             is_binary: true,
-            detail: format!("{} ({}, {}-bit, {})", bin.detail, bin.arch, bin.bits, bin.web_strategy),
+            detail: format!(
+                "{} ({}, {}-bit, {})",
+                bin.detail, bin.arch, bin.bits, bin.web_strategy
+            ),
         };
     }
 
@@ -86,8 +128,12 @@ pub fn classify_bytes(bytes: &[u8], path_hint: Option<&Path>) -> ContentClassifi
             "toml" => ("toml", "application/toml"),
             "csv" => ("csv", "text/csv"),
             "xml" => ("xml", "application/xml"),
-            _ if trimmed.starts_with("<!DOCTYPE html") || trimmed.starts_with("<html") => ("html", "text/html"),
-            _ if trimmed.starts_with('{') || trimmed.starts_with('[') => ("json", "application/json"),
+            _ if trimmed.starts_with("<!DOCTYPE html") || trimmed.starts_with("<html") => {
+                ("html", "text/html")
+            }
+            _ if trimmed.starts_with('{') || trimmed.starts_with('[') => {
+                ("json", "application/json")
+            }
             _ => ("text", "text/plain"),
         };
         return ContentClassification {
@@ -193,7 +239,10 @@ pub fn csv_to_markdown(csv: &str) -> String {
 }
 
 /// Universal converter: binary, HTML, CSV, JSON, or source code -> clean AI-ready Markdown.
-pub fn convert_to_markdown(bytes: &[u8], path_hint: Option<&Path>) -> (ContentClassification, String) {
+pub fn convert_to_markdown(
+    bytes: &[u8],
+    path_hint: Option<&Path>,
+) -> (ContentClassification, String) {
     let cls = classify_bytes(bytes, path_hint);
     let label = path_hint
         .and_then(|p| p.file_name())
@@ -213,7 +262,11 @@ pub fn convert_to_markdown(bytes: &[u8], path_hint: Option<&Path>) -> (ContentCl
             format!("# {label}\n\n```json\n{pretty}\n```\n")
         }
         "wasm" => {
-            let mut s = format!("# {label} (WebAssembly)\n\n- **Size**: {} bytes\n- **Detail**: {}\n", bytes.len(), cls.detail);
+            let mut s = format!(
+                "# {label} (WebAssembly)\n\n- **Size**: {} bytes\n- **Detail**: {}\n",
+                bytes.len(),
+                cls.detail
+            );
             if let Ok(funcs) = disassemble_wasm(bytes) {
                 s.push_str(&format!("- **Functions**: {}\n\n```wat\n", funcs.len()));
                 for f in funcs.iter().take(16) {
@@ -227,7 +280,10 @@ pub fn convert_to_markdown(bytes: &[u8], path_hint: Option<&Path>) -> (ContentCl
         _ if cls.is_binary => {
             format!(
                 "# {label} ({})\n\n- **MIME**: `{}`\n- **Size**: {} bytes\n- **Analysis**: {}\n",
-                cls.kind, cls.mime, bytes.len(), cls.detail
+                cls.kind,
+                cls.mime,
+                bytes.len(),
+                cls.detail
             )
         }
         lang => {
@@ -253,7 +309,10 @@ pub fn ingest_directory(root: &Path, max_files: usize) -> Result<RepoDigest, std
         for entry in entries {
             let name = entry.file_name();
             let name_str = name.to_string_lossy();
-            if matches!(name_str.as_ref(), ".git" | "target" | "node_modules" | "dist" | ".cache") {
+            if matches!(
+                name_str.as_ref(),
+                ".git" | "target" | "node_modules" | "dist" | ".cache"
+            ) {
                 continue;
             }
             let p = entry.path();
@@ -294,7 +353,10 @@ mod tests {
         assert_eq!(c1.kind, "html");
         assert!(m1.contains("# Hello") && m1.contains("World") && !m1.contains("x{}"));
 
-        let (c2, m2) = convert_to_markdown(b"lang,bytes\nrust,62\nzig,73\n", Some(Path::new("stats.csv")));
+        let (c2, m2) = convert_to_markdown(
+            b"lang,bytes\nrust,62\nzig,73\n",
+            Some(Path::new("stats.csv")),
+        );
         assert_eq!(c2.kind, "csv");
         assert!(m2.contains("| lang | bytes |") && m2.contains("| rust | 62 |"));
 

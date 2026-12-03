@@ -76,7 +76,8 @@ pub fn sniff_binary(bytes: &[u8]) -> BinarySniff {
             endian: "little",
             total_bytes,
             web_strategy: "native-browser-webassembly",
-            detail: "WebAssembly binary module (use `awc inspect` / `awc disasm` / `awc opt`)".to_owned(),
+            detail: "WebAssembly binary module (use `awc inspect` / `awc disasm` / `awc opt`)"
+                .to_owned(),
         };
     }
 
@@ -123,7 +124,11 @@ pub fn sniff_binary(bytes: &[u8]) -> BinarySniff {
             let m = u16::from_le_bytes(coff.machine);
             let secs = u16::from_le_bytes(coff.num_sections);
             let arch = pe_machine(m);
-            let bits = if matches!(arch, "x86_64" | "aarch64") { 64 } else { 32 };
+            let bits = if matches!(arch, "x86_64" | "aarch64") {
+                64
+            } else {
+                32
+            };
             return BinarySniff {
                 format: "pe",
                 arch,
@@ -131,7 +136,9 @@ pub fn sniff_binary(bytes: &[u8]) -> BinarySniff {
                 endian: "little",
                 total_bytes,
                 web_strategy: "static-recompile-pe-to-wasm-plus-win32-wasi-shim",
-                detail: format!("PE/COFF (pe_off=0x{pe_off:x}, sections={secs}, machine=0x{m:04x})"),
+                detail: format!(
+                    "PE/COFF (pe_off=0x{pe_off:x}, sections={secs}, machine=0x{m:04x})"
+                ),
             };
         }
     }
@@ -156,7 +163,11 @@ pub fn sniff_binary(bytes: &[u8]) -> BinarySniff {
                 format: "macho",
                 arch: "macho",
                 bits,
-                endian: if magic[0] == 0xcf || magic[0] == 0xce { "little" } else { "big" },
+                endian: if magic[0] == 0xcf || magic[0] == 0xce {
+                    "little"
+                } else {
+                    "big"
+                },
                 total_bytes,
                 web_strategy: "static-recompile-to-wasm",
                 detail: format!("Mach-O binary (magic={magic:02x?})"),
@@ -259,7 +270,10 @@ mod tests {
 
         assert_eq!(sniff_binary(b"CPK \x00\x00\x00\x00").format, "criware");
         assert_eq!(sniff_binary(b"PS-X EXE\x00\x00").format, "ps-exe");
-        assert_eq!(sniff_binary(b"NES\x1a\x02\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00").format, "ines");
+        assert_eq!(
+            sniff_binary(b"NES\x1a\x02\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00").format,
+            "ines"
+        );
         assert_eq!(sniff_binary(b"\x00asm\x01\x00\x00\x00").format, "wasm");
     }
 }

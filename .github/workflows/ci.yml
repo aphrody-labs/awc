@@ -13,17 +13,32 @@ concurrency:
   group: awc-ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_TERM_COLOR: always
+  GITLEAKS_VERSION: 8.30.1
+
 jobs:
   rust:
-    uses: aphrody-labs/.github/.github/workflows/reusable-rust-ci.yml@main
-    with:
-      toolchain: "stable"
-      run_cargo_deny: false
-      test_args: "--workspace"
-      clippy_args: "--workspace --all-targets"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
 
-  hygiene:
-    uses: aphrody-labs/.github/.github/workflows/reusable-hygiene-ci.yml@main
-    with:
-      repo_name: "awc"
-      run_gitleaks: true
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # The gitleaks CLI itself (MIT); the gitleaks GitHub Action needs a paid licence for organisations.
+      - run: |
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
+          ./gitleaks git --no-banner --redact --exit-code 1 .

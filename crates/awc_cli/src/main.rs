@@ -161,7 +161,9 @@ fn main() -> ExitCode {
         }
         Some("asm") => {
             let (Some(src), Some(out)) = (args.get(1), args.get(2)) else {
-                eprintln!("usage: awc asm <src.asm> <out> [elf64|win64|macho64|bin|...] [-I dir]...");
+                eprintln!(
+                    "usage: awc asm <src.asm> <out> [elf64|win64|macho64|bin|...] [-I dir]..."
+                );
                 return ExitCode::from(2);
             };
             let fmt = args.get(3).map_or("elf64", String::as_str);
@@ -180,7 +182,10 @@ fn main() -> ExitCode {
             match cmd.status() {
                 Ok(st) if st.success() => {
                     let size = fs::metadata(out).map_or(0, |m| m.len());
-                    println!("{}", serde_json::json!({"ok": true, "format": fmt, "output": out, "bytes": size}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"ok": true, "format": fmt, "output": out, "bytes": size})
+                    );
                     ExitCode::SUCCESS
                 }
                 Ok(st) => {
@@ -198,10 +203,16 @@ fn main() -> ExitCode {
                 eprintln!("usage: awc wat <in.wat> <out.wasm>");
                 return ExitCode::from(2);
             };
-            match Command::new("wasm-tools").args(["parse", src, "-o", out]).status() {
+            match Command::new("wasm-tools")
+                .args(["parse", src, "-o", out])
+                .status()
+            {
                 Ok(st) if st.success() => {
                     let size = fs::metadata(out).map_or(0, |m| m.len());
-                    println!("{}", serde_json::json!({"ok": true, "output": out, "bytes": size}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"ok": true, "output": out, "bytes": size})
+                    );
                     ExitCode::SUCCESS
                 }
                 _ => {
@@ -221,7 +232,10 @@ fn main() -> ExitCode {
             };
             match inspect_wasm(&bytes) {
                 Ok(info) => {
-                    println!("{}", serde_json::to_string_pretty(&info).unwrap_or_default());
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&info).unwrap_or_default()
+                    );
                     ExitCode::SUCCESS
                 }
                 Err(e) => {
@@ -298,7 +312,10 @@ fn main() -> ExitCode {
                 eprintln!("awc emit-raw: write `{out}` failed: {e}");
                 return ExitCode::FAILURE;
             }
-            println!("{}", serde_json::json!({ "ok": true, "bytes": wasm.len(), "output": out }));
+            println!(
+                "{}",
+                serde_json::json!({ "ok": true, "bytes": wasm.len(), "output": out })
+            );
             ExitCode::SUCCESS
         }
         Some("wgsl") => {
@@ -312,7 +329,10 @@ fn main() -> ExitCode {
             };
             match validate_wgsl(&src) {
                 Ok(info) => {
-                    println!("{}", serde_json::to_string_pretty(&info).unwrap_or_default());
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&info).unwrap_or_default()
+                    );
                     ExitCode::SUCCESS
                 }
                 Err(e) => {
@@ -345,12 +365,18 @@ fn main() -> ExitCode {
                 return ExitCode::from(2);
             };
             let target = Path::new(path);
-            let out_path = args.windows(2).find(|w| w[0] == "-o").map(|w| PathBuf::from(&w[1]));
+            let out_path = args
+                .windows(2)
+                .find(|w| w[0] == "-o")
+                .map(|w| PathBuf::from(&w[1]));
             let (summary_json, markdown) = if target.is_dir() {
                 match ingest_directory(target, 512) {
                     Ok(digest) => {
                         let md = digest.markdown.clone();
-                        (serde_json::json!({ "ok": true, "mode": "dir", "files": digest.files, "totalBytes": digest.total_bytes, "byKind": digest.by_kind }), md)
+                        (
+                            serde_json::json!({ "ok": true, "mode": "dir", "files": digest.files, "totalBytes": digest.total_bytes, "byKind": digest.by_kind }),
+                            md,
+                        )
                     }
                     Err(e) => {
                         eprintln!("awc convert dir error: {e}");
@@ -363,14 +389,20 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 };
                 let (cls, md) = convert_to_markdown(&bytes, Some(target));
-                (serde_json::json!({ "ok": true, "mode": "file", "classification": cls, "markdownBytes": md.len() }), md)
+                (
+                    serde_json::json!({ "ok": true, "mode": "file", "classification": cls, "markdownBytes": md.len() }),
+                    md,
+                )
             };
             if let Some(out) = out_path {
                 if let Err(e) = fs::write(&out, &markdown) {
                     eprintln!("awc convert: write `{}` failed: {e}", out.display());
                     return ExitCode::FAILURE;
                 }
-                println!("{}", serde_json::to_string_pretty(&summary_json).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&summary_json).unwrap_or_default()
+                );
             } else {
                 print!("{markdown}");
             }
@@ -386,7 +418,10 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             };
             let info = sniff_binary(&bytes);
-            println!("{}", serde_json::to_string_pretty(&info).unwrap_or_default());
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&info).unwrap_or_default()
+            );
             ExitCode::SUCCESS
         }
         Some("disasm") => {
@@ -400,7 +435,10 @@ fn main() -> ExitCode {
             };
             match disassemble_wasm(&bytes) {
                 Ok(funcs) => {
-                    println!("{}", serde_json::to_string_pretty(&funcs).unwrap_or_default());
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&funcs).unwrap_or_default()
+                    );
                     ExitCode::SUCCESS
                 }
                 Err(e) => {
@@ -424,7 +462,10 @@ fn main() -> ExitCode {
                         eprintln!("awc opt: write `{out}` failed: {e}");
                         return ExitCode::FAILURE;
                     }
-                    println!("{}", serde_json::to_string_pretty(&report).unwrap_or_default());
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&report).unwrap_or_default()
+                    );
                     ExitCode::SUCCESS
                 }
                 Err(e) => {
@@ -443,11 +484,16 @@ fn main() -> ExitCode {
                 eprintln!("awc emit-unopt: write `{out}` failed: {e}");
                 return ExitCode::FAILURE;
             }
-            println!("{}", serde_json::json!({ "ok": true, "bytes": wasm.len(), "output": out }));
+            println!(
+                "{}",
+                serde_json::json!({ "ok": true, "bytes": wasm.len(), "output": out })
+            );
             ExitCode::SUCCESS
         }
         _ => {
-            eprintln!("usage: awc <doctor|build|inspect|disasm|opt|strip|inject|emit-raw|emit-unopt|wgsl>");
+            eprintln!(
+                "usage: awc <doctor|build|inspect|disasm|opt|strip|inject|emit-raw|emit-unopt|wgsl>"
+            );
             ExitCode::from(2)
         }
     }
